@@ -1,0 +1,39 @@
+bin/
+!native/lmdb/bin/
+!native/lmdb/bin/win-x64/
+!native/lmdb/bin/win-x64/papertodo_lmdb.dll
+obj/
+输出/
+.vs/
+*.user
+data.json
+data.json.tmp
+data.backup.json
+data.crash_recovery.json
+note-assets.lmdb
+PaperTodo.crash.log
+telemetry.json
+telemetry.json.tmp
+telemetry-crash.json
+telemetry-crash.json.tmp
+对比_StickyMD/
+.codex_decompile_debug/
+extract_code.py
+rollout-*.jsonl
+plugins/**/.runtime/
+plugins/data/
+
+# Local drafts
+*.draft.md
+
+# Numbered workspace data (the unsuffixed main files keep their existing paths)
+data[2-5].json*
+data[2-5].backup.json*
+data[2-5].failed_load.*.json
+data[2-5].backup.used_for_recovery.*.json
+data[2-5]conflict-*.json
+note-assets[2-5].lmdb*
+plugins/data[2-5]/
+
+# Automatic core JSON history
+/backups/
