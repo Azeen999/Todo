@@ -42,8 +42,14 @@ jobs:
             /p:IncludeNativeLibrariesForSelfExtract=true `
             /p:EnableCompressionInSingleFile=true `
             /p:PublishTrimmed=false `
+            /p:EmbedAllSources=false `
+            /p:EmbedUntrackedSources=false `
             /p:DebugType=none `
             /p:DebugSymbols=false
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
           $exe = Join-Path $outDir "Todo.exe"
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
