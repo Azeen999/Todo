@@ -99,7 +99,8 @@ internal sealed record EdgeCapsulePreviewContext(
     Func<Style> ReadTodoCheckStyle,
     Func<string> ReadPluginStatus,
     Action<string> OpenExternal,
-    EdgeCapsulePreviewInvalidationSource InvalidationSource)
+    EdgeCapsulePreviewInvalidationSource InvalidationSource,
+    Action<EdgeCapsulePreviewSize, bool>? ResizePreview = null)
 {
     public string Title => ReadTitle();
 }
@@ -314,7 +315,14 @@ internal static class EdgeCapsulePreviewLayoutCoordinator
         }
         else
         {
-            return previous! with { Size = size };
+            PlaceFollowingMembers(
+                tops,
+                currentTops,
+                newIndex,
+                newHeight,
+                compactHeight,
+                gap,
+                retainExistingGaps: false);
         }
 
         var offsets = new Dictionary<string, double>(StringComparer.Ordinal);

@@ -226,7 +226,64 @@ public sealed partial class PaperWindow
             CurrentTodoCheckBoxStyle,
             CurrentPluginStatusForEdgeCapsulePreview,
             OpenExternalFromEdgeCapsulePreview,
-            _edgeCapsulePreviewInvalidationSource);
+            _edgeCapsulePreviewInvalidationSource,
+            ResizeActiveEdgeCapsulePreview);
+
+    internal void ResizeActiveEdgeCapsulePreview(
+        EdgeCapsulePreviewSize requestedSize,
+        bool animate)
+    {
+        if (!IsWindowAlive ||
+            !IsEdgeCapsulePreviewOpen ||
+            _edgeCapsulePreviewRequest is not { } request ||
+            _edgeCapsuleHost is not { } host ||
+            !_controller.IsEdgeCapsulePreviewOwner(this))
+        {
+            return;
+        }
+
+        var monitor = DeepCapsuleMonitorGeometry().LocalWorkAreaDip;
+        var maxWidth = Math.Max(132, Math.Min(680, monitor.Width - 24));
+        var maxHeight = Math.Max(104, monitor.Height - 24);
+        var clamped = new EdgeCapsulePreviewSize(
+            Math.Clamp(Math.Round(requestedSize.WidthDip), 132, maxWidth),
+            Math.Clamp(Math.Round(requestedSize.HeightDip), 104, maxHeight));
+        if (Math.Abs(clamped.WidthDip - request.Size.WidthDip) < 0.5 &&
+            Math.Abs(clamped.HeightDip - request.Size.HeightDip) < 0.5)
+        {
+            return;
+        }
+
+        if (!PrepareEdgeCapsuleHostCapacity(clamped))
+        {
+            if (!TryConstrainEdgeCapsulePreviewToCurrentHostCapacity(clamped, out var constrained))
+            {
+                return;
+            }
+            RememberEdgeCapsulePreviewCapacityRequest(clamped);
+            clamped = constrained;
+        }
+
+        _edgeCapsulePreviewRequest = request with { Size = clamped };
+        var contentSize = clamped.ContentSize;
+        host.UpdatePreviewContentSize(contentSize.Width, contentSize.Height);
+        _controller.ResizeEdgeCapsulePreviewSession(this, clamped, animate);
+    }
+
+    internal void ApplyEdgeCapsulePreviewResize(bool animate)
+    {
+        if (!IsWindowAlive || !IsEdgeCapsulePreviewOpen)
+        {
+            return;
+        }
+
+        _controller.BeginEdgeCapsuleVisualTransaction(this);
+        _ = TryStageEdgeCapsuleVisualTransaction(
+            animate,
+            EdgeCapsuleTransitionReason.Preview,
+            EdgeCapsuleLayout.SlotMoveMilliseconds,
+            refreshLayout: true);
+    }
 
     private bool TryGetRuntimeVariableEdgeCapsulePreviewCapacity(
         out EdgeCapsulePreviewSize size,
@@ -235,17 +292,17 @@ public sealed partial class PaperWindow
         size = default;
         source = "";
 
-        // These are renderer envelopes, not protocol limits. They mirror the built-in providers'
-        // own deliberate maxima so edits can change Preferred Size without growing a live WPF HWND.
+        // Reserve generous transparent capacity so clicking "..." to expand all todos or
+        // edge-dragging to resize stays smooth without rebuilding the live WPF HWND.
         if (_paper.Type == PaperTypes.Todo)
         {
-            size = new EdgeCapsulePreviewSize(450, 400);
+            size = new EdgeCapsulePreviewSize(680, 760);
             source = "TodoRendererEnvelope";
             return true;
         }
         if (_paper.Type == PaperTypes.Note && IsCurrentBodyProviderMarkdown)
         {
-            size = new EdgeCapsulePreviewSize(460, 410);
+            size = new EdgeCapsulePreviewSize(680, 760);
             source = "MarkdownRendererEnvelope";
             return true;
         }

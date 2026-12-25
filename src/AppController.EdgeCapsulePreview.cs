@@ -493,6 +493,36 @@ public sealed partial class AppController
             window.EdgeCapsulePreviewPaperId,
             StringComparison.Ordinal);
 
+    internal void ResizeEdgeCapsulePreviewSession(
+        PaperWindow window,
+        EdgeCapsulePreviewSize newSize,
+        bool animate)
+    {
+        if (IsExiting || !IsEdgeCapsulePreviewOwner(window))
+        {
+            return;
+        }
+
+        var basePlan = BuildCurrentEdgeCapsuleQueuePlan();
+        var queueKey = QueueKey(window.EdgeCapsulePreviewPaper);
+        var next = EdgeCapsulePreviewLayoutCoordinator.OpenOrTransfer(
+            basePlan,
+            _edgeCapsulePreviewSession,
+            queueKey,
+            window.EdgeCapsulePreviewPaperId,
+            newSize,
+            PaperLayoutDefaults.CapsuleHeight,
+            DeepCapsuleGap);
+        if (next == null)
+        {
+            return;
+        }
+
+        _edgeCapsulePreviewSession = next;
+        window.ApplyEdgeCapsulePreviewResize(animate);
+        ArrangeDeepCapsules(animate: animate);
+    }
+
     private void QueueEdgeCapsulePreviewClose(
         PaperWindow window,
         string ownerPaperId,

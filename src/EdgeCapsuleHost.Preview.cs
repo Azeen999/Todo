@@ -16,6 +16,20 @@ internal sealed partial class EdgeCapsuleHost
     private (Size Size, CornerRadius Corners)? _previewClipGeometry;
     private Border? _previewContentLayer;
     private FrameworkElement? _previewContent;
+    private Grid? _previewResizeOverlay;
+    private Border? _previewResizeSideHandle;
+    private Border? _previewResizeBottomHandle;
+    private Border? _previewResizeCornerHandle;
+    private EdgeCapsuleEdge? _previewResizeOverlayEdge;
+    private bool _previewResizeDragging;
+    private DeviceScreenPoint _previewResizeStartPointer;
+    private double _previewResizeStartWidthDip;
+    private double _previewResizeStartHeightDip;
+    private double _previewResizeDpiX = 1;
+    private double _previewResizeDpiY = 1;
+    private bool _previewResizeAllowHorizontal;
+    private bool _previewResizeAllowVertical;
+    private EdgeCapsuleEdge _previewResizeDragEdge;
     private int _previewContentStageGeneration;
     private bool _previewVisible;
     private double _previewGeometryProgress;
@@ -308,6 +322,17 @@ internal sealed partial class EdgeCapsuleHost
             OwnsPreviewContent(content);
     }
 
+    public void UpdatePreviewContentSize(double contentWidthDip, double contentHeightDip)
+    {
+        if (_disposed || _previewContentLayer == null)
+        {
+            return;
+        }
+
+        _previewContentLayer.Width = Math.Max(1, contentWidthDip);
+        _previewContentLayer.Height = Math.Max(1, contentHeightDip);
+    }
+
     public void ClearPreviewContent()
     {
         if (_disposed)
@@ -351,6 +376,166 @@ internal sealed partial class EdgeCapsuleHost
         ContentHost.Children.Add(viewportLayer);
         _previewContentLayer = contentLayer;
         _previewViewportLayer = viewportLayer;
+        EnsurePreviewResizeOverlay();
+    }
+
+    private void EnsurePreviewResizeOverlay()
+    {
+        if (_previewResizeOverlay != null)
+        {
+            return;
+        }
+
+        const double edgeThickness = 5;
+        const double cornerSize = 10;
+
+        var overlay = new Grid
+        {
+            Background = null,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = true
+        };
+
+        Border CreateHandle(Cursor cursor, bool allowHorizontal, bool allowVertical)
+        {
+            var handle = new Border
+            {
+                Background = Brushes.Transparent,
+                Cursor = cursor
+            };
+            EdgeCapsulePreviewInteraction.SetConsumesPointer(handle, true);
+            handle.MouseLeftButtonDown += (_, e) =>
+            {
+                if (_disposed || !_previewVisible || !_appliedFrame.Visible)
+                {
+                    return;
+                }
+                ArmPreviewInteractiveCaptureLease();
+                _previewResizeDragging = true;
+                _previewResizeStartPointer = PointerScreenPosition(e);
+                _previewResizeDpiX = Math.Max(1, _appliedFrame.DpiScaleX);
+                _previewResizeDpiY = Math.Max(1, _appliedFrame.DpiScaleY);
+                _previewResizeStartWidthDip = _appliedFrame.Bounds.Width / _previewResizeDpiX;
+                _previewResizeStartHeightDip = _appliedFrame.Bounds.Height / _previewResizeDpiY;
+                _previewResizeAllowHorizontal = allowHorizontal;
+                _previewResizeAllowVertical = allowVertical;
+                _previewResizeDragEdge = _appliedFrame.Edge;
+                handle.CaptureMouse();
+                e.Handled = true;
+            };
+            handle.MouseMove += (_, e) =>
+            {
+                if (_disposed || !_previewResizeDragging || !handle.IsMouseCaptured)
+                {
+                    return;
+                }
+                if (e.LeftButton != MouseButtonState.Pressed)
+                {
+                    _previewResizeDragging = false;
+                    handle.ReleaseMouseCapture();
+                    return;
+                }
+                ArmPreviewInteractiveCaptureLease();
+                var current = PointerScreenPosition(e);
+                var dxDip = (current.X - _previewResizeStartPointer.X) / _previewResizeDpiX;
+                var dyDip = (current.Y - _previewResizeStartPointer.Y) / _previewResizeDpiY;
+                var nextWidth = _previewResizeStartWidthDip;
+                var nextHeight = _previewResizeStartHeightDip;
+                if (_previewResizeAllowHorizontal)
+                {
+                    nextWidth += _previewResizeDragEdge == EdgeCapsuleEdge.Right ? -dxDip : dxDip;
+                }
+                if (_previewResizeAllowVertical)
+                {
+                    nextHeight += dyDip;
+                }
+                nextWidth = Math.Clamp(Math.Round(nextWidth), 132, 680);
+                nextHeight = Math.Clamp(Math.Round(nextHeight), 104, 900);
+                _callbacks?.PreviewResized?.Invoke(new EdgeCapsulePreviewSize(nextWidth, nextHeight), false);
+                e.Handled = true;
+            };
+            handle.MouseLeftButtonUp += (_, e) =>
+            {
+                if (_previewResizeDragging)
+                {
+                    _previewResizeDragging = false;
+                    if (handle.IsMouseCaptured)
+                    {
+                        handle.ReleaseMouseCapture();
+                    }
+                    e.Handled = true;
+                }
+            };
+            handle.LostMouseCapture += (_, _) =>
+            {
+                _previewResizeDragging = false;
+            };
+            return handle;
+        }
+
+        _previewResizeSideHandle = CreateHandle(Cursors.SizeWE, allowHorizontal: true, allowVertical: false);
+        _previewResizeSideHandle.Width = edgeThickness;
+        _previewResizeSideHandle.VerticalAlignment = VerticalAlignment.Stretch;
+
+        _previewResizeBottomHandle = CreateHandle(Cursors.SizeNS, allowHorizontal: false, allowVertical: true);
+        _previewResizeBottomHandle.Height = edgeThickness;
+        _previewResizeBottomHandle.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _previewResizeBottomHandle.VerticalAlignment = VerticalAlignment.Bottom;
+
+        _previewResizeCornerHandle = CreateHandle(Cursors.SizeNESW, allowHorizontal: true, allowVertical: true);
+        _previewResizeCornerHandle.Width = cornerSize;
+        _previewResizeCornerHandle.Height = cornerSize;
+        _previewResizeCornerHandle.VerticalAlignment = VerticalAlignment.Bottom;
+
+        overlay.Children.Add(_previewResizeSideHandle);
+        overlay.Children.Add(_previewResizeBottomHandle);
+        overlay.Children.Add(_previewResizeCornerHandle);
+        Panel.SetZIndex(overlay, 40);
+        VisualSurface.Children.Add(overlay);
+        _previewResizeOverlay = overlay;
+    }
+
+    private void UpdatePreviewResizeOverlay(EdgeCapsulePresentationFrame frame, bool showHandles)
+    {
+        if (_previewResizeOverlay == null)
+        {
+            return;
+        }
+
+        if (!showHandles && !_previewResizeDragging)
+        {
+            _previewResizeOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var leftEdge = frame.Edge == EdgeCapsuleEdge.Left;
+        if (_previewResizeOverlayEdge != frame.Edge)
+        {
+            var m = _options.WindowChromeMargin;
+            _previewResizeOverlay.Margin = leftEdge
+                ? new Thickness(0, m, m, m)
+                : new Thickness(m, m, 0, m);
+            if (_previewResizeSideHandle != null)
+            {
+                _previewResizeSideHandle.HorizontalAlignment = leftEdge
+                    ? HorizontalAlignment.Right
+                    : HorizontalAlignment.Left;
+            }
+            if (_previewResizeCornerHandle != null)
+            {
+                _previewResizeCornerHandle.HorizontalAlignment = leftEdge
+                    ? HorizontalAlignment.Right
+                    : HorizontalAlignment.Left;
+                _previewResizeCornerHandle.Cursor = leftEdge
+                    ? Cursors.SizeNWSE
+                    : Cursors.SizeNESW;
+            }
+            _previewResizeOverlayEdge = frame.Edge;
+        }
+
+        _previewResizeOverlay.Visibility = Visibility.Visible;
     }
 
     private void ApplyPreviewViewportClip(
@@ -607,12 +792,18 @@ internal sealed partial class EdgeCapsuleHost
         // frame while the fixed-geometry compact content simultaneously performs its 35 ms fade.
         // The two visual trees may cross-fade; the invariant is that the compact tree itself never
         // changes scale, width, height or screen anchor during that overlap.
+        var targetContentOpacity = _previewVisible
+            ? (previousPreviewVisible && !closingPreview ? 1.0 : previewProgress)
+            : 0;
         ApplyPreviewLayerState(
             _previewVisible,
-            _previewVisible ? previewProgress : 0,
+            targetContentOpacity,
             _previewVisible &&
                 previewProgress > 0.001 &&
                 frame.IsHitTestVisible);
+        UpdatePreviewResizeOverlay(
+            frame,
+            _previewVisible && (previewProgress > 0.85 || (previousPreviewVisible && !closingPreview)) && frame.IsHitTestVisible);
         if (!IsPreviewContentStageCurrent(presentationContentGeneration))
         {
             return false;
@@ -927,6 +1118,11 @@ internal sealed partial class EdgeCapsuleHost
         _previewContent = null;
         _previewVisible = false;
         _previewGeometryProgress = 0;
+        _previewResizeDragging = false;
+        if (_previewResizeOverlay != null)
+        {
+            _previewResizeOverlay.Visibility = Visibility.Collapsed;
+        }
         ResetPreviewInteractiveCaptureLease();
         RestoreCompactContentAnchor();
         if (_previewViewportLayer != null)
@@ -997,7 +1193,11 @@ internal sealed partial class EdgeCapsuleHost
         {
             if (ReferenceEquals(candidate, _previewViewportLayer) ||
                 ReferenceEquals(candidate, _previewContentLayer) ||
-                ReferenceEquals(candidate, _previewContent))
+                ReferenceEquals(candidate, _previewContent) ||
+                ReferenceEquals(candidate, _previewResizeOverlay) ||
+                ReferenceEquals(candidate, _previewResizeSideHandle) ||
+                ReferenceEquals(candidate, _previewResizeBottomHandle) ||
+                ReferenceEquals(candidate, _previewResizeCornerHandle))
             {
                 return true;
             }

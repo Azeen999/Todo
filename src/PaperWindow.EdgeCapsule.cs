@@ -202,7 +202,8 @@ public sealed partial class PaperWindow
             OnEdgeCapsulePointerMoved,
             OnEdgeCapsulePointerReleased,
             OnEdgeCapsuleCaptureLost,
-            OnEdgeCapsuleCloseInvoked));
+            OnEdgeCapsuleCloseInvoked,
+            ResizeActiveEdgeCapsulePreview));
         ScheduleDeepCapsuleSlotContextMenuInitialization();
         RefreshDeepCapsuleSlotLabel();
     }

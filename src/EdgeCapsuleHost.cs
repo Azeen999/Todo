@@ -52,7 +52,8 @@ internal sealed record EdgeCapsuleHostCallbacks(
     Func<DeviceScreenPoint, bool, bool> PointerMoved,
     Func<DeviceScreenPoint, bool> PointerReleased,
     Func<EdgeCapsuleCaptureLoss, EdgeCapsuleCaptureAction> CaptureLost,
-    Action CloseInvoked);
+    Action CloseInvoked,
+    Action<EdgeCapsulePreviewSize, bool>? PreviewResized = null);
 
 /// <summary>
 /// Owns the docked HWND and every visual belonging to it. PaperWindow supplies content and event
