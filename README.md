@@ -30,7 +30,7 @@
 git submodule update --init --recursive
 
 # 发布自包含单文件 Todo.exe
-dotnet publish .\PaperTodo.csproj `
+dotnet publish .\Todo.csproj `
   -c Release `
   -r win-x64 `
   --self-contained true `

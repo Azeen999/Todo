@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CETCompat>false</CETCompat>
+    <AssemblyName>Todo</AssemblyName>
+    <Product>Todo</Product>
+    <Version>1.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>assets\PaperTodo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PaperTodoLmdbLibrary>$(MSBuildProjectDirectory)\native\lmdb\bin\win-x64\papertodo_lmdb.dll</PaperTodoLmdbLibrary>
+    <OutputPath>$(MSBuildProjectDirectory)\输出\Todo-v$(Version)\</OutputPath>
+    <SatelliteResourceLanguages>en;ja;ko</SatelliteResourceLanguages>
+    <DefaultItemExcludes>$(DefaultItemExcludes);输出\**;release-publish\**;PaperTodo.Plugin.Abstractions\**;plugins\**\.runtime\**;plugins\data\**;vendor\**;src\Diagnostics\Debug\**</DefaultItemExcludes>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PaperTodoDefaultEnglish)' == 'true'">
+    <DefineConstants>$(DefineConstants);PAPERTODO_DEFAULT_ENGLISH</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PaperTodoCompressWindowsSdk Condition="'$(PaperTodoCompressWindowsSdk)' == ''">true</PaperTodoCompressWindowsSdk>
+    <_PaperTodoSdkCompressionEnabled>false</_PaperTodoSdkCompressionEnabled>
+    <_PaperTodoSdkCompressionEnabled Condition="'$(PaperTodoCompressWindowsSdk)' == 'true' And '$(SelfContained)' != 'true' And '$(DisableFody)' != 'true'">true</_PaperTodoSdkCompressionEnabled>
+    <DisableFody Condition="'$(_PaperTodoSdkCompressionEnabled)' != 'true'">true</DisableFody>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\sdk-compression-$(_PaperTodoSdkCompressionEnabled)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <Compile Include="src\Diagnostics\Debug\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="assets\PaperTodo.ico" />
+    <Content Include="plugins\**\*" Exclude="plugins\**\.runtime\**;plugins\data\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </Content>
+    <Content Include="$(PaperTodoLmdbLibrary)">
+      <Link>papertodo_lmdb.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="PaperTodo.Plugin.Abstractions\PaperTodo.Plugin.Abstractions.csproj" />
+    <ProjectReference Include="vendor\wpf-notifyicon\src\NotifyIconWpf\NotifyIconWpf.csproj" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Fody" Version="6.9.3" PrivateAssets="all" />
+    <PackageReference Include="Costura.Fody" Version="6.2.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <Target Name="EnsurePaperTodoLmdbLibrary" BeforeTargets="PrepareForBuild">
+    <Error
+      Condition="!Exists('$(PaperTodoLmdbLibrary)')"
+      Text="Native LMDB library is missing. Restore native\lmdb\bin\win-x64\papertodo_lmdb.dll." />
+  </Target>
+</Project>

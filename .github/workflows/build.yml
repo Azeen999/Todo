@@ -1,0 +1,59 @@
+name: Build Todo
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Windows x64 Single-File Executable
+    runs-on: windows-latest
+
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "true"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish Todo.exe (win-x64 self-contained)
+        shell: pwsh
+        run: |
+          $outDir = Join-Path $env:RUNNER_TEMP "todo-publish"
+          dotnet publish .\Todo.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -o $outDir `
+            /p:PublishSingleFile=true `
+            /p:PublishReadyToRun=false `
+            /p:IncludeNativeLibrariesForSelfExtract=true `
+            /p:EnableCompressionInSingleFile=true `
+            /p:PublishTrimmed=false `
+            /p:DebugType=none `
+            /p:DebugSymbols=false
+
+          $exe = Join-Path $outDir "Todo.exe"
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            throw "Published executable not found: $exe"
+          }
+          Get-Item -LiteralPath $exe | Format-Table Name, Length
+
+      - name: Upload Todo.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Todo-win-x64
+          path: ${{ runner.temp }}\todo-publish\Todo.exe
+          retention-days: 14
